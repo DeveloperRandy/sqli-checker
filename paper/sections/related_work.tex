@@ -1,0 +1,10 @@
+\section{Existing Solutions}\label{sec:related}
+Halfond et al. categorized SQL injection attacks into different types, such as the \texttt{'1'='1'} trick, UNION attacks that pull extra data, and attacks that add a second command \cite{halfond2006classification}. Su and Wassermann explain that every SQL query has a structure, like a sentence with fixed grammar, and that an injection happens when the user changes that structure \cite{su2006essence}. Normal input should only fill in a blank, like the password input everyone uses every day. The attacker breaks out of the blank and adds additional parts to the command.
+
+According to the OWASP cheat sheet, the main fix is to parameterize the queries, just like we did in the Session 16 lab \cite{owasp_sqli_cheatsheet,trivedi2026ctpe}. Another approach, SQLrand, scrambles the SQL keywords inside the application. This confuses the attacker, since the normal SQL words no longer work \cite{boyd2004sqlrand}.
+
+Watching queries closely can also help recognize an attack. CANDID compares each real query to a ``safe'' version of it to spot a change \cite{bandhakavi2007candid}.
+
+Pixy is a good example of a static checker for a different programming language: it checks PHP code for vulnerabilities \cite{jovanovic2006pixy}. The tool Bandit reads Python code and warns about SQL built from strings, with levels of confidence such as low or medium, all in one generic message \cite{bandit_b608}.
+
+We can use sqlmap to automatically attack a running application and compare its results with our checker \cite{sqlmap}. Ardilla automatically creates attack inputs that prove a bug exists \cite{kiezun2009ardilla}. However, studies have shown that automated web scanners like these miss many bugs \cite{bau2010stateart,doupe2010johnny}.

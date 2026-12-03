@@ -1,0 +1,10 @@
+\section{Proposed Approach}\label{sec:approach}
+My checker reads a Python file, in this case a login program. It reads the code as text without executing it.
+
+It looks for every line that sends SQL to the database, such as \texttt{execute(...)} or \texttt{executemany(...)}.
+
+A query is marked risky when it is built by gluing in the input using \texttt{+}, f-strings (\texttt{f"...\{name\}..."}), \texttt{.format()}, or \texttt{\%}. A query is marked safe when it uses \texttt{?} placeholders with the values sent separately, for example \texttt{execute(sql, (name, pw))}.
+
+The checker shows which lines are risky or safe, the reason why, and the fix for each risky line of code.
+
+Bandit gives one generic message with a LOW or MEDIUM confidence level, shows no fix, and is a bigger tool to install \cite{bandit_b608}. My checker gives a clear risky or safe answer with plain English reasoning and shows the fixed line.

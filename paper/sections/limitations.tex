@@ -1,0 +1,6 @@
+\section{Limitations}\label{sec:limits}
+My checker only works on Python. It does not check other languages, such as PHP or Java, but another tool like Pixy could cover those \cite{jovanovic2006pixy}.
+
+The application could also use database libraries (ORMs), such as SQLAlchemy or Django, that write the SQL for the developer. My checker does not understand those.
+
+Finally, the checker only looks for SQL injection and not for other bugs, such as cross-site scripting (XSS). It should therefore be used alongside a broader tool like Bandit \cite{bandit_b608}.
