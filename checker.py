@@ -6,9 +6,8 @@ executemany() call, traces the query back to where it was built, and
 labels each call RISKY or SAFE with a plain-English reason. For RISKY
 calls it prints a fixed version that uses ? placeholders.
 
+Usage:  python3 checker.py FILE [FILE ...]
 """
-
-
 
 
 import ast
@@ -16,8 +15,9 @@ import re
 import sys
 
 
-# 1. Find where a variable was set ---------------------------------------
 
+
+# 1. Find where a variable was set ---------------------------------------
 
 def last_assignment(nodes, name, before_line):
     """Return the value of the last `name = ...` before the given line."""
@@ -32,14 +32,14 @@ def last_assignment(nodes, name, before_line):
 
 # 2. How was the query built? --------------------------------------------
 
-
-
 def split_query(node):
     """Break a query into pieces: ("text", "...") or ("var", "name").
     Returns (style, pieces). style is None if the query is plain text."""
     text = lambda n: isinstance(n, ast.Constant) and isinstance(n.value, str)
 
-    if text(node): # "SELECT ..."
+
+
+    if text(node):                                            # "SELECT ..."
         return None, [("text", node.value)]
 
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):   # +
@@ -53,7 +53,7 @@ def split_query(node):
         flatten(node)
         return "+", pieces
 
-    if isinstance(node, ast.JoinedStr):# f"...{x}..."
+    if isinstance(node, ast.JoinedStr):                       # f"...{x}..."
         pieces = [("var", ast.unparse(v.value)) if isinstance(v, ast.FormattedValue)
                   else ("text", v.value) for v in node.values]
         return "an f-string", pieces
@@ -65,10 +65,11 @@ def split_query(node):
     if (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod)
             and text(node.left)):                             # "..." % x
         values = node.right.elts if isinstance(node.right, ast.Tuple) else [node.right]
-        return "%", fill(node.left.value, r"%s", values)
+        return "%", fill(node.left.value, r"%[sdif]", values)
+
+
 
     return "unknown", []
-
 
 
 def fill(template, slot, values):
@@ -84,10 +85,6 @@ def fill(template, slot, values):
 
 # 3. Build the fixed line ------------------------------------------------
 
-
-
-
-
 def make_fix(pieces):
     """Put ? where each variable was, and list the variables separately."""
     query = "".join("?" if kind == "var" else value for kind, value in pieces)
@@ -97,8 +94,9 @@ def make_fix(pieces):
     return '"' + query + '"', params
 
 
-
 # 4. Check one execute() call ---------------------------------------------
+
+
 
 def check_call(call, nodes):
     """Return (verdict, reason, fix_lines)."""
@@ -106,13 +104,12 @@ def check_call(call, nodes):
     func = ast.unparse(call.func)
     var = None
 
-    if isinstance(query, ast.Name): # execute(sql): trace sql back
+    if isinstance(query, ast.Name):                 # execute(sql): trace sql back
         var = query.id
         assign = last_assignment(nodes, var, call.lineno)
         if assign is None:
             return "UNKNOWN", f"could not find where '{var}' was built", []
         query = assign.value
-
 
     style, pieces = split_query(query)
 
@@ -138,6 +135,8 @@ def check_file(path):
     tree = ast.parse(source)
     lines = source.splitlines()
 
+
+
     # Check the main program and each function separately, so a variable
     # named sql in one function is never mixed up with sql in another.
     functions = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]
@@ -151,7 +150,6 @@ def check_file(path):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                     and node.func.attr in ("execute", "executemany") and node.args):
                 results.append((node.lineno, *check_call(node, nodes)))
-
 
     print(path)
     if not results:
@@ -169,5 +167,6 @@ def check_file(path):
 verdicts = []
 for path in sys.argv[1:]:
     verdicts += check_file(path)
+    
 print(f"Summary: {verdicts.count('RISKY')} risky, {verdicts.count('SAFE')} safe, "
       f"{verdicts.count('UNKNOWN')} unknown in {len(sys.argv) - 1} file(s)")
