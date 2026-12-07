@@ -1,10 +1,25 @@
 \section{Existing Solutions}\label{sec:related}
-Halfond et al. categorized SQL injection attacks into different types, such as the \texttt{'1'='1'} trick, UNION attacks that pull extra data, and attacks that add a second command \cite{halfond2006classification}. Su and Wassermann explain that every SQL query has a structure, like a sentence with fixed grammar, and that an injection happens when the user changes that structure \cite{su2006essence}. Normal input should only fill in a blank, like the password input everyone uses every day. The attacker breaks out of the blank and adds additional parts to the command.
 
-According to the OWASP cheat sheet, the main fix is to parameterize the queries, just like we did in the Session 16 lab \cite{owasp_sqli_cheatsheet,trivedi2026ctpe}. Another approach, SQLrand, scrambles the SQL keywords inside the application. This confuses the attacker, since the normal SQL words no longer work \cite{boyd2004sqlrand}.
+\subsection{Understanding and Preventing SQL Injection}
 
-Watching queries closely can also help recognize an attack. CANDID compares each real query to a ``safe'' version of it to spot a change \cite{bandhakavi2007candid}.
+Halfond et al.\ classified SQL injection attacks into several types, including tautologies such as \verb|'1'='1'|, UNION queries that retrieve additional data, and piggy-backed queries that append a second command~\cite{halfond2006classification}. Su and Wassermann described every SQL query as having a fixed grammatical structure and defined an injection as user input that changes that structure~\cite{su2006essence}. Legitimate input should only fill in a value, while an attacker's input breaks out of that value and adds new parts to the command.
 
-Pixy is a good example of a static checker for a different programming language: it checks PHP code for vulnerabilities \cite{jovanovic2006pixy}. The tool Bandit reads Python code and warns about SQL built from strings, with levels of confidence such as low or medium, all in one generic message \cite{bandit_b608}.
+The OWASP cheat sheet identifies parameterized queries as the primary defense~\cite{owasp_sqli_cheatsheet}, which is the technique used in the Session~16 laboratory exercise~\cite{trivedi2026ctpe}. SQLrand takes a different approach by randomizing SQL keywords inside the application, so that injected standard SQL keywords are no longer recognized~\cite{boyd2004sqlrand}. CANDID detects attacks at run time by comparing each query with a candidate query built from benign input~\cite{bandhakavi2007candid}.
 
-We can use sqlmap to automatically attack a running application and compare its results with our checker \cite{sqlmap}. Ardilla automatically creates attack inputs that prove a bug exists \cite{kiezun2009ardilla}. However, studies have shown that automated web scanners like these miss many bugs \cite{bau2010stateart,doupe2010johnny}.
+\subsection{Static and Taint Analysis}
+
+Static analysis tools find injection flaws by reading source code without running it. Most follow the idea of taint analysis: they mark user input as tainted, follow it through the program, and report a vulnerability when tainted data reaches a sensitive operation such as a database query.
+
+Livshits and Lam applied this idea to Java. Their tool used a precise points-to analysis to follow user input across a whole program and found 29 vulnerabilities in nine large open-source applications, with very few false positives~\cite{livshits2005finding}. Pixy performs taint analysis on PHP code to detect SQL injection and cross-site scripting~\cite{jovanovic2006pixy}. Xie and Aiken also targeted PHP, using a three-level analysis (within a block, a function and the whole program) to handle the dynamic features of scripting languages, and found 105 previously unknown vulnerabilities in six open-source applications~\cite{xie2006static}. Wassermann and Su went further by modeling the set of strings a program can send to the database, and flagging a query when user input can change its syntactic structure~\cite{wassermann2007sound}.
+
+For Python, Bandit reports SQL statements built through string operations, with a LOW or MEDIUM confidence level and the same message for every finding~\cite{bandit_b608}.
+
+\subsection{Dynamic Testing}
+
+sqlmap automatically attacks a running application, so it can confirm that a flagged line can really be exploited~\cite{sqlmap}. Ardilla automatically generates attack inputs that demonstrate that a vulnerability exists~\cite{kiezun2009ardilla}. However, studies of automated black-box web scanners have shown that they miss many vulnerabilities~\cite{bau2010stateart,doupe2010johnny}.
+
+\subsection{Comparison with the Proposed Checker}
+
+The proposed checker uses a much simpler form of the same idea as these static analyzers. Like Livshits and Lam, Pixy, and Xie and Aiken, it reads source code without running it and follows a value back to where it was created. Unlike them, it does not track input across the whole program: it follows a variable only to its last assignment within the same function, and it does not decide whether the input truly comes from a user. Wassermann and Su check whether input can change the structure of the query, whereas the proposed checker only checks whether the query text was built with \texttt{+}, an f-string, \texttt{.format()} or \texttt{\%}.
+
+These earlier tools target Java or PHP and are designed to find as many vulnerabilities as possible in large applications. The proposed checker targets Python, is a single file of about 130 lines, and is designed for beginners. Its contribution is not a more powerful analysis but a simpler output: a clear risky or safe label, a plain-English reason, and the corrected line of code. None of the tools above suggests the fixed line.

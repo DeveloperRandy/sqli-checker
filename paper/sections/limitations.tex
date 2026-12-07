@@ -1,6 +1,13 @@
 \section{Limitations}\label{sec:limits}
-My checker only works on Python. It does not check other languages, such as PHP or Java, but another tool like Pixy could cover those \cite{jovanovic2006pixy}.
 
-The application could also use database libraries (ORMs), such as SQLAlchemy or Django, that write the SQL for the developer. My checker does not understand those.
+The checker supports only Python. Other languages, such as PHP, are covered by tools such as Pixy~\cite{jovanovic2006pixy}.
 
-Finally, the checker only looks for SQL injection and not for other bugs, such as cross-site scripting (XSS). It should therefore be used alongside a broader tool like Bandit \cite{bandit_b608}.
+It only traces a variable within the same function. A query built in another function, as in \texttt{r7}, is reported as UNKNOWN. Bandit handled this case better.
+
+It does not understand ORMs such as SQLAlchemy or Django, so it missed \texttt{r8}.
+
+Unlike full taint analysis tools~\cite{livshits2005finding,xie2006static}, it does not check whether a variable really comes from a user.
+
+The test set is small: thirteen files and eight queries from one real project.
+
+It only detects SQL injection, not other bugs such as cross-site scripting (XSS), so it should be used alongside a broader tool such as Bandit~\cite{bandit_b608}.

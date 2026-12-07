@@ -1,18 +1,23 @@
 \documentclass[runningheads]{llncs}
 \usepackage[T1]{fontenc}
 \usepackage{graphicx}
+\usepackage{rotating}
 \usepackage{hyperref}
 \usepackage{listings}
-\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,upquote=true}
 
 \begin{document}
 
 % Working title: change it to whatever fits once your idea is settled.
 \title{Detecting SQL Injection Risks in Python Applications with a Lightweight Static Checker}
 \titlerunning{A Lightweight Static Checker for SQL Injection}
-\author{Randy Wibisono}
-\institute{LaGuardia Community College, City University of New York\\
-MAC 237 Computer Security, Fall 2026}
+\author{Randy Wibisono\inst{1} \and Devharsh Trivedi\inst{2}}
+\authorrunning{R. Wibisono and D. Trivedi}
+\institute{LaGuardia Community College, City University of New York, Long Island City, NY, USA\\
+\email{randywibi123@gmail.com}
+\and
+Department of Mathematics, Engineering and Computer Science, LaGuardia Community College, CUNY, Long Island City, NY, USA\\
+\email{devharsh.trivedi86@lagcc.cuny.edu}}
 \maketitle
 
 \input{sections/abstract}
@@ -25,6 +30,7 @@ MAC 237 Computer Security, Fall 2026}
 \input{sections/ethics}
 \input{sections/conclusion}
 
+\clearpage
 \bibliographystyle{splncs04}
 \bibliography{refs}
 

@@ -1,4 +1,146 @@
-\section{Comparison and Results}\label{sec:eval}
-This section will compare my checker with Bandit \cite{bandit_b608} and sqlmap \cite{sqlmap} on a small set of test files. The planned test cases are SQL built with \texttt{+}, f-strings and \texttt{.format()}, a query built across several lines, a harmless string that contains the word SELECT, and the vulnerable and fixed versions of the Session 16 login.
+\section{Results}
 
-% TODO: results table (which tool caught which case) and what my checker adds.
+\subsection{Detection Results}
+
+Table~\ref{tab:results} shows how each tool performed. A true positive (TP) is a risky query that was flagged, a false positive (FP) is a safe query that was flagged, a false negative (FN) is a risky query that was missed, and a true negative (TN) is a safe query that was not flagged. A result of UNKNOWN from the checker is counted as not flagged. The original set is counted by file, and the additional cases are counted by query.
+
+\begin{table}
+\centering
+\caption{Detection results. The original set has 6 risky and 4 safe files; the additional cases have 6 risky and 5 safe queries.}
+\label{tab:results}
+\begin{tabular}{lcccc}
+\hline
+Tool & TP & FP & FN & TN \\
+\hline
+\multicolumn{5}{l}{\textit{Original test set (10 files)}} \\
+Proposed checker & 6 & 0 & 0 & 4 \\
+Bandit & 6 & 1 & 0 & 3 \\
+Semgrep (3 rule sets) & 0 & 0 & 6 & 4 \\
+\hline
+\multicolumn{5}{l}{\textit{Additional cases (cross-function, ORM, Vulpy)}} \\
+Proposed checker & 4 & 0 & 2 & 5 \\
+Bandit & 6 & 0 & 0 & 5 \\
+Semgrep (\texttt{p/security-audit}) & 0 & 0 & 6 & 5 \\
+\hline
+\end{tabular}
+\end{table}
+
+On the original set, the checker flagged all six risky files and none of the safe ones. For \texttt{r5} and the login, it traced \texttt{sql} back to the line where it was built. For every risky line, it gave a plain-English reason and the corrected line (Fig.~\ref{fig:checkerall} and Fig.~\ref{fig:checkerlogin}).
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_checker_all_1.png}
+\includegraphics[width=\textwidth]{figures/paper_checker_all_2.png}
+\caption{The checker run on all ten original test files in Kali Linux.}
+\label{fig:checkerall}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_checker_login_vulnerable.png}\\
+(a) Vulnerable Session 16 login: RISKY, with the reason and the fix\\[6pt]
+\includegraphics[width=\textwidth]{figures/paper_checker_login_fixed.png}\\
+(b) Fixed Session 16 login: SAFE
+\caption{The checker on the vulnerable and fixed Session 16 login.}
+\label{fig:checkerlogin}
+\end{figure}
+
+\subsection{Bandit}
+
+Bandit also flagged all six risky files, but it produced one false positive: it flagged \texttt{s3}, where the SQL is only printed and never executed. For \texttt{r5} and \texttt{r6} it reported only LOW confidence and pointed at the line where \texttt{sql} is built, not the line that executes it. Each finding lists CWE-89 and a link to Bandit's B608 documentation~\cite{bandit_b608}, but it does not show the fix. The checker adds the corrected line and does not flag SQL that is never executed (Fig.~\ref{fig:bandit1} to Fig.~\ref{fig:bandit3}).
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_bandit_1.png}
+\caption{Bandit output on the original test set (part 1).}
+\label{fig:bandit1}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_bandit_2.png}
+\caption{Bandit output on the original test set (part 2), including LOW confidence findings for \texttt{r5}, \texttt{r6} and \texttt{s3}.}
+\label{fig:bandit2}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_bandit_3.png}
+\caption{Bandit output on the original test set (part 3): the false positive on \texttt{s3\_harmless.py} and the summary.}
+\label{fig:bandit3}
+\end{figure}
+
+\subsection{Semgrep}
+
+Semgrep scanned all ten files with three rule sets and reported no findings, so it missed all six risky files (Fig.~\ref{fig:semgrep1} and Fig.~\ref{fig:semgrep2}). A possible reason is that many of its free rules look for input from web frameworks such as Flask rather than from \texttt{input()}.
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_semgrep_python.png}
+\caption{Semgrep with the \texttt{p/python} rule set: 10 files scanned, 0 findings.}
+\label{fig:semgrep1}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_semgrep_audit.png}\\
+(a) \texttt{p/security-audit}\\[6pt]
+\includegraphics[width=\textwidth]{figures/paper_semgrep_sqli.png}\\
+(b) \texttt{p/sql-injection}
+\caption{Semgrep with its two security rule sets: 0 findings each.}
+\label{fig:semgrep2}
+\end{figure}
+
+\subsection{Additional Cases}
+
+On Vulpy, the checker found all four risky queries, including the one in the fixed version, and gave a fix for each (Fig.~\ref{fig:newchecker}). Bandit found the same four (Fig.~\ref{fig:newbandit1} and Fig.~\ref{fig:newbandit2}).
+
+The checker reported UNKNOWN for \texttt{r7}, \texttt{r8} and \texttt{s5}, because it does not follow other functions or understand SQLAlchemy's \texttt{text()}. It therefore missed both risky cases. Bandit flagged \texttt{r7} and \texttt{r8} with LOW confidence and did not flag \texttt{s5}, so it did better on these cases.
+
+Semgrep scanned all five files and again found nothing (Fig.~\ref{fig:newsemgrep}).
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_new_checker.png}
+\caption{The checker on the additional cases and the Vulpy project.}
+\label{fig:newchecker}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_new_bandit_1.png}
+\caption{Bandit on the additional cases and the Vulpy project (part 1).}
+\label{fig:newbandit1}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_new_bandit_2.png}
+\caption{Bandit on the additional cases and the Vulpy project (part 2), with the summary.}
+\label{fig:newbandit2}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_new_semgrep.png}
+\caption{Semgrep on the additional cases and the Vulpy project: 5 files scanned, 0 findings.}
+\label{fig:newsemgrep}
+\end{figure}
+
+\subsection{Confirming the Flagged Line with sqlmap}
+
+sqlmap confirmed that the line the checker flagged can be exploited. It found the injection in the \texttt{pw} parameter (Fig.~\ref{fig:sqlmap1}) and extracted every username and password (Fig.~\ref{fig:sqlmap}a). The server log shows each attack request (Fig.~\ref{fig:sqlmaplog}). After the fix, the same attack found nothing (Fig.~\ref{fig:sqlmap}b).
+
+\begin{sidewaysfigure}
+\centering
+\includegraphics[width=\textheight]{figures/paper_sqlmap_vulnerable_1.png}
+\caption{sqlmap finding the injection in the \texttt{pw} parameter of the vulnerable login.}
+\label{fig:sqlmap1}
+\end{sidewaysfigure}
+
+\begin{sidewaysfigure}
+\centering
+\includegraphics[width=\textheight]{figures/paper_sqlmap_server_log.png}
+\caption{The login server's log during the sqlmap attack. Each line is one attack request; the last ones use \texttt{UNION ALL SELECT} to read the \texttt{users} table.}
+\label{fig:sqlmaplog}
+\end{sidewaysfigure}

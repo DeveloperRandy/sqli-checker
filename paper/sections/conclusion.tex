@@ -1,4 +1,5 @@
 \section{Conclusion}\label{sec:conclusion}
-This section will be completed after testing.
 
-% TODO: what I built, what I found, one idea for future work.
+This paper presented a small static checker that finds SQL injection risks in Python code and shows how to fix them. On the original ten files, it caught all six risky files with no false positives. Bandit caught the same six but raised one false positive, and Semgrep caught none. On the Vulpy project, the checker found all four risky queries, including one in the fixed version, and gave a fix for each. sqlmap confirmed that a flagged query could be exploited and that the fixed version could not.
+
+The checker missed queries built in another function and in SQLAlchemy code, where Bandit did better. A short checker that shows the fixed line can help beginners, but it does not replace a full analysis tool. Future work could trace queries across functions, support SQLAlchemy, and test larger real projects.

@@ -1,2 +1,131 @@
-\section{Implementation}\label{sec:impl}
-This section will be completed after the checker is fully built. The checker will be written as a single Python file and run in Kali Linux, with screenshots of it checking a vulnerable login program and its fixed version.
+\section{Implementation}
+
+\subsection{Environment}
+
+The checker was developed on a home desktop and tested in a Kali Linux virtual machine using the following software versions: Python 3.13.12, Bandit 1.9.4~\cite{bandit_b608}, Semgrep 1.188.0~\cite{semgrep_docs}, and sqlmap 1.10.6~\cite{sqlmap}. All code, test files and results are kept in one repository, \texttt{sqli-checker}.
+
+\subsection{How the Checker Works}
+
+The checker functions like a proofreader for code without executing the program. It scans the source file, identifies each location where a query is sent to the database, and checks whether user input is directly incorporated into the SQL statement. It is a single Python file, \texttt{checker.py}, and uses only Python's standard library.
+
+The checker uses Python's \texttt{ast} module~\cite{python_ast} to convert the code into a syntax tree. Fig.~\ref{fig:ast} shows the tree for \texttt{conn.execute(sql)}: a \texttt{Call} to \texttt{execute} on \texttt{conn}, with \texttt{sql} as its argument.
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_ast_tree.png}
+\caption{How Python's \texttt{ast} module represents \texttt{conn.execute(sql)}.}
+\label{fig:ast}
+\end{figure}
+
+The checker has five parts:
+\begin{enumerate}
+\item \textbf{Check a file:} find every \texttt{execute()} call. Each function is checked separately, so two variables named \texttt{sql} are never confused.
+\item \textbf{Check one call:} examine the query. If it is a variable, trace it back.
+\item \textbf{Trace the variable:} find the last line before the call that assigns it.
+\item \textbf{Identify how the query was built:} \texttt{+}, an f-string, \texttt{.format()}, or \texttt{\%}.
+\item \textbf{Build the fix:} replace each variable with \texttt{?} and pass the values separately.
+\end{enumerate}
+
+Each query is labeled \textbf{SAFE} (fixed text, with or without values passed separately), \textbf{RISKY} (built with one of the four patterns), or \textbf{UNKNOWN} (the checker cannot determine how the query was built). Every RISKY line is reported with a plain-English reason and the corrected line.
+
+\subsection{Tracing a Query Across Lines}
+
+A query is often built on one line and executed on another. In the example \texttt{r5\_split.py}, the line that executes the query appears harmless:
+
+\begin{lstlisting}[language=Python]
+name = input("Name: ")                                  # line 3
+sql = "SELECT * FROM users WHERE name = '" + name + "'" # line 4
+print("Looking up user...")                             # line 5
+conn.execute(sql)                                       # line 6
+\end{lstlisting}
+
+A checker that reads one line at a time sees only line 6 and misses the problem on line 4. The proposed checker traces \texttt{sql} back to line 4 and reports:
+
+\begin{lstlisting}
+line 6: RISKY   conn.execute(sql)
+  why: 'sql' is built on line 4, where the query is built
+       with +, so user input becomes part of the SQL
+  fix: sql = "SELECT * FROM users WHERE name = ?"
+       conn.execute(sql, (name,))
+\end{lstlisting}
+
+\subsection{Test Set}
+
+A labeled set of ten small Python files was created, in which the correct answer is known: six risky and four safe (Table~\ref{tab:testset}). The files cover the four ways of inserting input into SQL text, a query split across lines, and the Session~16 login before and after the fix~\cite{trivedi2026ctpe}. Two files test specific weaknesses: \texttt{r5} tests whether a tool can trace a split query, and \texttt{s3} builds SQL but only prints it, to test for false positives.
+
+\begin{table}
+\centering
+\caption{The test set.}
+\label{tab:testset}
+\begin{tabular}{lll}
+\hline
+File & Label & What it contains \\
+\hline
+\texttt{r1\_plus.py} & risky & query joined with \texttt{+} \\
+\texttt{r2\_fstring.py} & risky & f-string \\
+\texttt{r3\_format.py} & risky & \texttt{.format()} \\
+\texttt{r4\_percent.py} & risky & \texttt{\%} \\
+\texttt{r5\_split.py} & risky & built on line 4, executed on line 6 \\
+\texttt{r6\_login\_vulnerable.py} & risky & Session 16 login \\
+\texttt{s1\_placeholder.py} & safe & \texttt{?} placeholder \\
+\texttt{s2\_login\_fixed.py} & safe & Session 16 fixed login \\
+\texttt{s3\_harmless.py} & safe & SQL only printed \\
+\texttt{s4\_constant.py} & safe & fixed query, no input \\
+\hline
+\multicolumn{3}{l}{\textit{Additional cases}} \\
+\hline
+\texttt{r7\_cross\_function.py} & risky & query built in one function, executed in another \\
+\texttt{r8\_orm\_text.py} & risky & SQLAlchemy \texttt{text()} with an f-string \\
+\texttt{s5\_orm\_safe.py} & safe & SQLAlchemy \texttt{text()} with a \texttt{:name} parameter \\
+Vulpy \texttt{bad/libuser.py} & 3 risky, 1 safe & real project, vulnerable version \\
+Vulpy \texttt{good/libuser.py} & 1 risky, 3 safe & real project, fixed version \\
+\hline
+\end{tabular}
+\end{table}
+
+The vulnerable login reproduced the Session~16 result: the input \verb|' OR '1'='1| returned all three users (Fig.~\ref{fig:login}a). The fixed login returned none (Fig.~\ref{fig:login}b).
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_login_vulnerable.png}\\
+(a) Vulnerable login\\[6pt]
+\includegraphics[width=\textwidth]{figures/paper_login_fixed.png}\\
+(b) Fixed login
+\caption{The Session 16 login in Kali Linux, before and after the fix.}
+\label{fig:login}
+\end{figure}
+
+\subsection{Additional Cases}
+
+Three files and one real project were added. \texttt{r7} builds a query in one function and executes it in another. \texttt{r8} and \texttt{s5} use the SQLAlchemy ORM, one risky and one safe. The real project is Vulpy~\cite{vulpy}, an open-source Python web application for security training with a vulnerable version (\texttt{bad}) and a fixed version (\texttt{good}). Its two \texttt{libuser.py} files contain eight queries: four risky and four safe. One risky query is in the fixed version, on line~61 of \texttt{good/libuser.py}.
+
+All tools were run on the same files. Semgrep skips folders named \texttt{tests} by default, so an empty \texttt{.semgrepignore} file was added to make it scan them.
+
+\begin{lstlisting}
+python3 checker.py tests/*.py
+bandit -r tests/ -f txt -o results/bandit.txt
+semgrep --config p/python --no-git-ignore tests/
+semgrep --config p/security-audit --no-git-ignore tests/
+semgrep --config p/sql-injection --no-git-ignore tests/
+\end{lstlisting}
+
+\subsection{Confirming with sqlmap}
+
+Static tools only read code, so they cannot prove that a line can be attacked. To confirm exploitability, sqlmap~\cite{sqlmap}, which attacks a running program, was used. The Session~16 login was converted into a small web page that runs only on \texttt{127.0.0.1}, with a vulnerable mode and a fixed mode, and was attacked from a second terminal:
+
+\begin{lstlisting}
+sqlmap -u "http://127.0.0.1:8000/login?name=alice&pw=a1" \
+  -p pw --batch --dbms=sqlite --dump -T users
+\end{lstlisting}
+
+Against the vulnerable version, sqlmap extracted every username and password (Fig.~\ref{fig:sqlmap}a). Against the fixed version, it found nothing (Fig.~\ref{fig:sqlmap}b). sqlmap was used only to confirm the checker's result, not as a point of comparison.
+
+\begin{figure}
+\centering
+\includegraphics[width=\textwidth]{figures/paper_sqlmap_vulnerable_2.png}\\
+(a) Vulnerable login: all passwords extracted\\[6pt]
+\includegraphics[width=\textwidth]{figures/paper_sqlmap_fixed.png}\\
+(b) Fixed login: not injectable
+\caption{sqlmap confirming that the flagged line can be attacked, and that the fix works.}
+\label{fig:sqlmap}
+\end{figure}
